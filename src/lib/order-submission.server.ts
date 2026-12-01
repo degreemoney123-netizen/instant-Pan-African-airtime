@@ -26,7 +26,7 @@ export async function insertPendingOrder(
   try {
     const client = createClient<Database>(url, key, {
       auth: { persistSession: false, autoRefreshToken: false },
-      global: accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined,
+      global: { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} },
     });
     const { error } = await client.rpc("create_pending_order", {
       p_reference: reference,
