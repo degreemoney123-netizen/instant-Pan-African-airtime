@@ -36,7 +36,7 @@ export async function insertPendingOrder(
       p_amount: data.amount,
       p_currency: data.currency,
       p_country: data.country,
-      p_customer_email: data.email ?? undefined,
+      ...(data.email ? { p_customer_email: data.email } : {}),
     });
     if (error) {
       const redact = (value: string | null) => {
