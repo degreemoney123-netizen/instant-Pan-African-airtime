@@ -1,28 +1,47 @@
 import type { z } from "zod";
-import { orderFailure, pendingOrderRow, type orderInputSchema, type OrderCreationResult } from "./order-submission";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { orderFailure, type orderInputSchema, type OrderCreationResult } from "./order-submission";
 
-export async function insertPendingOrder(data: z.infer<typeof orderInputSchema>, userId: string | null): Promise<OrderCreationResult> {
+/**
+ * Saves a pending order through the create_pending_order database function using
+ * the public key, so checkout works on every deployment (Lovable and Vercel)
+ * without private keys. Ownership is set in the database from the caller's
+ * verified token (accessToken), never from the request body.
+ */
+export async function insertPendingOrder(
+  data: z.infer<typeof orderInputSchema>,
+  accessToken: string | null,
+): Promise<OrderCreationResult> {
   const reference = `FD-${crypto.randomUUID()}`;
-  if (!process.env["SUPABASE_URL"] || !process.env["SUPABASE_PUBLISHABLE_KEY"]) {
-    console.error("[Order creation] Public database configuration missing", {
-      code: "ORDER_CONFIGURATION",
-      missingUrl: !process.env["SUPABASE_URL"],
-      missingPublishableKey: !process.env["SUPABASE_PUBLISHABLE_KEY"],
+  const url = process.env["SUPABASE_URL"];
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !key) {
+    console.error("[Order creation] Database configuration missing", {
+      code: "ORDER_CONFIGURATION", missingUrl: !url, missingPublishableKey: !key,
     });
     return orderFailure("ORDER_CONFIGURATION");
   }
 
   try {
-    // Uses the publishable key with the orders_insert_anyone RLS policy, so order
-    // creation works on any deployment (Lovable, Vercel) without private keys.
-    const { supabase } = await import("@/integrations/supabase/client");
-    const row = pendingOrderRow(data, reference, userId);
-    const { error } = await supabase.from("orders").insert(row);
+    const client = createClient<Database>(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined,
+    });
+    const { error } = await client.rpc("create_pending_order", {
+      p_reference: reference,
+      p_order_id: data.orderId,
+      p_recipient: data.recipient,
+      p_item: data.item,
+      p_amount: data.amount,
+      p_currency: data.currency,
+      p_country: data.country,
+      p_customer_email: data.email ?? undefined,
+    });
     if (error) {
-      // Keep database diagnostics on the server; never log the customer payload.
       const redact = (value: string | null) => {
         let text = value ?? "";
-        for (const field of [data.recipient, data.email, userId]) {
+        for (const field of [data.recipient, data.email]) {
           if (field) text = text.split(field).join("[redacted]");
         }
         return text;

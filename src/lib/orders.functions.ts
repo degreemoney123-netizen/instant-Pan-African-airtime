@@ -12,17 +12,13 @@ export const createPendingOrder = createServerFn({ method: "POST" })
     const { getRequest } = await import("@tanstack/react-start/server");
     const { insertPendingOrder } = await import("@/lib/order-submission.server");
     const authorization = getRequest().headers.get("authorization");
-    let userId: string | null = null;
+    let token: string | null = null;
     if (authorization) {
       if (!authorization.startsWith("Bearer ")) return orderFailure("ORDER_AUTH_FAILED");
-      // Verify the caller's token with the publishable client so this works on
-      // any deployment without private keys.
-      const { supabase } = await import("@/integrations/supabase/client");
-      const { data: auth, error } = await supabase.auth.getUser(authorization.slice(7));
-      if (error || !auth.user) return orderFailure("ORDER_AUTH_FAILED");
-      userId = auth.user.id;
+      token = authorization.slice(7);
     }
-    return insertPendingOrder(data, userId);
+    // The database verifies the token and sets ownership itself.
+    return insertPendingOrder(data, token);
   });
 
 /** Public status lookup by unguessable payment reference. */
@@ -70,5 +66,6 @@ export const createMyPendingOrder = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => createSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { insertPendingOrder } = await import("@/lib/order-submission.server");
-    return insertPendingOrder(data, context.userId);
+    const token = (await import("@tanstack/react-start/server")).getRequest().headers.get("authorization")?.replace(/^Bearer /, "") ?? null;
+    return insertPendingOrder(data, token);
   });
