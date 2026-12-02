@@ -14,8 +14,9 @@ export async function insertPendingOrder(
   accessToken: string | null,
 ): Promise<OrderCreationResult> {
   const reference = `FD-${crypto.randomUUID()}`;
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  // Public (non-secret) values, hardcoded so hosts without server env vars (Vercel) still work.
+  const url = "https://wajrkgfyewkyfnfjcfmi.supabase.co";
+  const key = "sb_publishable_kxpHEpISz0ehH4l7R6YyiQ_wB-3gbxP";
   if (!url || !key) {
     console.error("[Order creation] Database configuration missing", {
       code: "ORDER_CONFIGURATION", missingUrl: !url, missingPublishableKey: !key,

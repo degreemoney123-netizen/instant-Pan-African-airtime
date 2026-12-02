@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Data checkout uses the shared order input/row mapper and server-only insert helper; derive ownership from verified authentication, and return safe error codes while keeping database diagnostics server-side.
+- Order insert uses hardcoded public backend URL + publishable key: Vercel lacks server env vars, and these values are not secret.
