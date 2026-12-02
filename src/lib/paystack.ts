@@ -1,7 +1,9 @@
 import { formatUsd, toUsd, type Country } from "@/lib/fastdata";
 
-/** Live publishable key — used once the Paystack business is approved. */
-const LIVE_PUBLIC_KEY = "pk_live_8eebda08d1278148b2cdc5b3aa0ac27a5c0a4dcb";
+/** Publishable key from VITE_PAYSTACK_PUBLIC_KEY, with the live key as fallback. */
+const LIVE_PUBLIC_KEY =
+  (import.meta.env["VITE_PAYSTACK_PUBLIC_KEY"] as string | undefined) ||
+  "pk_live_8eebda08d1278148b2cdc5b3aa0ac27a5c0a4dcb";
 
 /**
  * Test publishable key. Set VITE_PAYSTACK_TEST_PUBLIC_KEY to run the whole
@@ -10,10 +12,11 @@ const LIVE_PUBLIC_KEY = "pk_live_8eebda08d1278148b2cdc5b3aa0ac27a5c0a4dcb";
  */
 const TEST_PUBLIC_KEY = (import.meta.env["VITE_PAYSTACK_TEST_PUBLIC_KEY"] as string | undefined) ?? "";
 
-export const PAYSTACK_MODE: "test" | "live" = TEST_PUBLIC_KEY.startsWith("pk_test") ? "test" : "live";
+export const PAYSTACK_MODE: "test" | "live" =
+  TEST_PUBLIC_KEY.startsWith("pk_test") || LIVE_PUBLIC_KEY.startsWith("pk_test") ? "test" : "live";
 
 /** Publishable key — safe to ship to the browser. */
-export const PAYSTACK_PUBLIC_KEY = PAYSTACK_MODE === "test" ? TEST_PUBLIC_KEY : LIVE_PUBLIC_KEY;
+export const PAYSTACK_PUBLIC_KEY = TEST_PUBLIC_KEY.startsWith("pk_test") ? TEST_PUBLIC_KEY : LIVE_PUBLIC_KEY;
 
 
 /** Currencies Paystack charges directly. */
