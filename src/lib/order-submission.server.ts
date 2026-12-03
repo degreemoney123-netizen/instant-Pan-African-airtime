@@ -27,7 +27,17 @@ export async function insertPendingOrder(
   try {
     const client = createClient<Database>(url, key, {
       auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} },
+      global: {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+        fetch: (input, init) => {
+          const headers = new Headers(input instanceof Request ? input.headers : undefined);
+          new Headers(init?.headers).forEach((value, name) => headers.set(name, value));
+          // Publishable keys are opaque, not JWTs; preserve only caller bearers.
+          if (headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
+          headers.set("apikey", key);
+          return fetch(input, { ...init, headers });
+        },
+      },
     });
     const { error } = await client.rpc("create_pending_order", {
       p_reference: reference,

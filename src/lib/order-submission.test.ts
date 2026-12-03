@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { orderInputSchema, pendingOrderRow, orderFailure } from "./order-submission";
+import { insertPendingOrder } from "./order-submission.server";
 
 const input = orderInputSchema.parse({ orderId: "FD-TEST", recipient: " 020 216-5004 ", item: "1GB MTN Non-Expiry", amount: 7, currency: "GHS", country: "Ghana" });
 assert.equal(input.recipient, "0202165004");
@@ -19,4 +20,27 @@ assert.equal(orderInputSchema.safeParse({ ...input, recipient: "abc" }).success,
 assert.equal("user_id" in orderInputSchema.parse({ ...input, user_id: "forged-owner" }), false);
 assert.equal(orderFailure("42501").error?.code, "42501");
 assert.equal(orderFailure("ORDER_CONFIGURATION").reference, null);
+const originalFetch = globalThis.fetch;
+const requests: Headers[] = [];
+globalThis.fetch = (async (_request: RequestInfo | URL, init?: RequestInit) => {
+  requests.push(new Headers(init?.headers));
+  return new Response(JSON.stringify("FD-TEST"), { status: 200, headers: { "Content-Type": "application/json" } });
+}) as typeof fetch;
+try {
+  const guestResult = await insertPendingOrder(input, null);
+  assert.equal(guestResult.error, null);
+  const guestHeaders = requests[0];
+  assert.ok(guestHeaders);
+  assert.equal(guestHeaders.has("authorization"), false);
+  assert.ok(guestHeaders.get("apikey")?.startsWith("sb_publishable_"));
+
+  const signedInResult = await insertPendingOrder(input, "verified-caller-token");
+  assert.equal(signedInResult.error, null);
+  const signedInHeaders = requests[1];
+  assert.ok(signedInHeaders);
+  assert.equal(signedInHeaders.get("authorization"), "Bearer verified-caller-token");
+  assert.equal(signedInHeaders.get("apikey"), guestHeaders.get("apikey"));
+} finally {
+  globalThis.fetch = originalFetch;
+}
 console.log("Order submission checks passed");

@@ -11,3 +11,4 @@
 
 - Data checkout uses the shared order input/row mapper and server-only insert helper; derive ownership from verified authentication, and return safe error codes while keeping database diagnostics server-side.
 - Order insert uses hardcoded public backend URL + publishable key: Vercel lacks server env vars, and these values are not secret.
+- Signed-in data checkout requires a caller bearer verified by the order RPC instead of environment-dependent auth middleware; this preserves verified ownership on external hosts. Strip publishable-key Authorization headers while retaining caller bearers.

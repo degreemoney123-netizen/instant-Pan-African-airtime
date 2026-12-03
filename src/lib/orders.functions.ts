@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { orderInputSchema, orderFailure } from "@/lib/order-submission";
 
 const createSchema = orderInputSchema;
@@ -62,10 +61,14 @@ export const getOrdersByRecipient = createServerFn({ method: "POST" })
 
 /** Same as createPendingOrder, but attaches the order to the signed-in customer. */
 export const createMyPendingOrder = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => createSchema.parse(input))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data }) => {
     const { insertPendingOrder } = await import("@/lib/order-submission.server");
-    const token = (await import("@tanstack/react-start/server")).getRequest().headers.get("authorization")?.replace(/^Bearer /, "") ?? null;
+    const authorization = (await import("@tanstack/react-start/server")).getRequest().headers.get("authorization");
+    if (!authorization?.startsWith("Bearer ")) return orderFailure("ORDER_AUTH_FAILED");
+    const token = authorization.slice(7).trim();
+    if (!token) return orderFailure("ORDER_AUTH_FAILED");
+    // The backend verifies this bearer and derives ownership via auth.uid().
+    // Avoid the generated middleware's server-env dependency on external hosts.
     return insertPendingOrder(data, token);
   });
