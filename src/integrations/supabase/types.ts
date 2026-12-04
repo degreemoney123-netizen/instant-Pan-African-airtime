@@ -20,6 +20,7 @@ export type Database = {
           updated_at: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
@@ -45,6 +46,7 @@ export type Database = {
           sold_at: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -80,6 +82,7 @@ export type Database = {
           reason: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -117,6 +120,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           country: string
@@ -166,6 +170,7 @@ export type Database = {
           referral_code: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -197,6 +202,7 @@ export type Database = {
           number: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -221,6 +227,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -239,6 +246,7 @@ export type Database = {
           referred_id: string
           referrer_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           referred_id: string
@@ -259,6 +267,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           balance?: number
           created_at?: string
@@ -286,6 +295,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -349,6 +359,7 @@ export type Database = {
         Args: { _amount: number; _reference: string; _seller: string }
         Returns: undefined
       }
+      get_admin_analytics: { Args: Record<PropertyKey, never>; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
