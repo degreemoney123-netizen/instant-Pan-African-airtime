@@ -11,3 +11,12 @@
 - [x] Enforce admin-only platform analytics and owner-only vendor data in the backend.
 - [x] Replace the public demo dashboard with the protected real-data admin view.
 - [x] Test admin and regular-vendor access, then deploy the completed change.
+
+# Buyer and visitor access
+- [ ] Audit public checkout, order tracking, receipts, profiles, wallet history, and vendor/admin endpoints.
+- [ ] Enforce guest order creation and matching-order access without exposing other customers' records.
+- [ ] Restrict wallets to vendors/admins and personal records; keep admin analytics admin-only.
+- [ ] Test visitor, buyer, vendor, and admin backend access.
+
+# Vercel deployment
+- [ ] Trigger the Vercel deployment, confirm acceptance, and verify the live site serves the update.
