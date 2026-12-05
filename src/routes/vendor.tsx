@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useAuth } from "@/lib/useAuth";
+import { useAccess } from "@/lib/useAccess";
 import { buyWithWallet, getVendorDashboard, startWalletTopup } from "@/lib/vendor.functions";
 import { COUNTRIES, bundlesFor, formatMoney } from "@/lib/fastdata";
 import { openPaystackCheckout, paystackCharge, PAYSTACK_MODE } from "@/lib/paystack";
@@ -29,7 +29,7 @@ export const Route = createFileRoute("/vendor")({
   }),
 });
 
-const GH = COUNTRIES.find((c) => c.code === "GH")!;
+const GH = COUNTRIES.find((c) => c.code === "GH");
 const QUICK = [20, 50, 100, 200];
 
 function statusClass(s: string) {
@@ -39,8 +39,7 @@ function statusClass(s: string) {
 }
 
 function VendorDashboard() {
-  const navigate = useNavigate();
-  const { session, loading } = useAuth();
+  const { session, loading, isVendor } = useAccess();
   const qc = useQueryClient();
   const fetchDash = useServerFn(getVendorDashboard);
   const topup = useServerFn(startWalletTopup);
@@ -51,23 +50,21 @@ function VendorDashboard() {
   const [size, setSize] = useState("");
   const [recipient, setRecipient] = useState("");
 
-  useEffect(() => {
-    if (!loading && !session) void navigate({ to: "/auth" });
-  }, [loading, session, navigate]);
-
   const dash = useQuery({
     queryKey: ["vendor-dashboard"],
     queryFn: () => fetchDash(),
-    enabled: Boolean(session),
+    enabled: Boolean(session) && isVendor,
+    retry: false,
     refetchInterval: 8000,
   });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["vendor-dashboard"] });
 
-  const bundles = bundlesFor(GH, netIndex);
-  const selected = bundles.find((b) => b.size === size) ?? bundles[0]!;
+  const bundles = GH ? bundlesFor(GH, netIndex) : [];
+  const selected = bundles.find((b) => b.size === size) ?? bundles[0];
 
   const topupMut = useMutation({
     mutationFn: async () => {
+      if (!GH || !isVendor) throw new Error("Vendor access required");
       const value = Number(amount);
       if (!Number.isFinite(value) || value < 5) throw new Error("Minimum top-up is GH₵ 5");
       const { reference, email } = await topup({ data: { amount: value } });
@@ -87,7 +84,10 @@ function VendorDashboard() {
   });
 
   const buyMut = useMutation({
-    mutationFn: () => buy({ data: { networkIndex: netIndex, size: selected.size, recipient: recipient.trim() } }),
+    mutationFn: () => {
+      if (!selected || !isVendor) throw new Error("Vendor access required");
+      return buy({ data: { networkIndex: netIndex, size: selected.size, recipient: recipient.trim() } });
+    },
     onSuccess: (r) => {
       if (!r.ok) {
         toast.error(r.message);
@@ -100,9 +100,17 @@ function VendorDashboard() {
     onError: () => toast.error("Could not complete the purchase"),
   });
 
-  if (loading || !session) {
+  if (loading) {
     return <main className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Loading…</main>;
   }
+
+  if (!session || !isVendor || dash.isError) {
+    return <main className="mx-auto max-w-md px-4 py-16 text-center">
+      <h1 className="text-xl font-bold">Vendor access required</h1>
+      <Button asChild className="mt-6"><Link to={session ? "/" : "/auth"}>{session ? "Back to store" : "Sign in"}</Link></Button>
+    </main>;
+  }
+  if (!GH || !selected) return <main className="p-8">Bundles unavailable</main>;
 
   const d = dash.data;
   const delivered = d?.orders.filter((o) => o.status === "Delivered").length ?? 0;

@@ -1,12 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireVendorAccess } from "@/lib/access.server";
 
 const makeCode = () => `FDV-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
 /** The vendor's referral code, rate, referred agents and commission earned. */
 export const getReferralInfo = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireVendorAccess])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -39,7 +40,7 @@ export const getReferralInfo = createServerFn({ method: "GET" })
 
 /** Links the signed-in vendor to the vendor who referred them (once only). */
 export const claimReferral = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireVendorAccess])
   .inputValidator((i: unknown) => z.object({ code: z.string().trim().min(4).max(20) }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -64,6 +65,7 @@ export const setReferralRate = createServerFn({ method: "POST" })
       .update({ value: data.percent, updated_at: new Date().toISOString() })
       .eq("key", "referral_rate_percent")
       .select("value");
-    if (error || !rows?.length) throw new Error("Only admins can change the commission rate");
-    return { percent: Number(rows[0]!.value) };
+    const row = rows?.[0];
+    if (error || !row) throw new Error("Only admins can change the commission rate");
+    return { percent: Number(row.value) };
   });

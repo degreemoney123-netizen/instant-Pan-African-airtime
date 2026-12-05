@@ -20,43 +20,23 @@ export const createPendingOrder = createServerFn({ method: "POST" })
     return insertPendingOrder(data, token);
   });
 
-/** Public status lookup by unguessable payment reference. */
+/** Single-order lookup; the database enforces owner or matching-order access. */
 export const getOrderByReference = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ reference: z.string().min(6).max(64) }).parse(input))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const { data: row, error } = await supabaseAdmin
-      .from("orders")
-      .select("reference, order_id, item, amount, currency, country, status, paid_at, created_at, recipient")
-      .eq("reference", data.reference)
-      .maybeSingle();
-
-    if (error) throw new Error("Could not load order");
-    if (!row) return null;
-
-    // Mask the recipient number so the shareable link never exposes it fully.
-    const masked = row.recipient.replace(/^(\d{3})\d+(\d{2})$/, "$1•••••$2");
-    return { ...row, recipient: masked };
+    const { lookupOrder } = await import("@/lib/order-access.server");
+    return lookupOrder(data.reference, null);
   });
 
-/** Order history for a recipient number, used by the public order tracker. */
+/** Never expose phone-wide history; return only the matching order. */
 export const getOrdersByRecipient = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
-    z.object({ recipient: z.string().min(6).max(20) }).parse(input),
+    z.object({ recipient: z.string().min(6).max(20), reference: z.string().trim().min(6).max(64) }).parse(input),
   )
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const { data: rows, error } = await supabaseAdmin
-      .from("orders")
-      .select("reference, order_id, item, amount, currency, country, status, paid_at, created_at")
-      .eq("recipient", data.recipient)
-      .order("created_at", { ascending: false })
-      .limit(5);
-
-    if (error) throw new Error("Could not load orders");
-    return rows ?? [];
+    const { lookupOrder } = await import("@/lib/order-access.server");
+    const row = await lookupOrder(data.reference, data.recipient);
+    return row ? [row] : [];
   });
 
 /** Same as createPendingOrder, but attaches the order to the signed-in customer. */

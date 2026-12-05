@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { createMyPendingOrder, createPendingOrder } from "@/lib/orders.functions";
 import { useAuth } from "@/lib/useAuth";
+import { useAccess } from "@/lib/useAccess";
 import { PAYSTACK_MODE, openPaystackCheckout, paystackCharge } from "@/lib/paystack";
 import { FavoriteRecipients } from "@/components/FavoriteRecipients";
 import { OrderProgressTimeline } from "@/components/OrderProgressTimeline";
@@ -109,6 +110,7 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
   const createOrder = useServerFn(createPendingOrder);
   const createMyOrder = useServerFn(createMyPendingOrder);
   const { user } = useAuth();
+  const { isVendor } = useAccess();
 
   useEffect(() => {
     if (open) {
@@ -393,7 +395,7 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
         {step === 2 ? (
           <div className="space-y-4">
             <div className="space-y-2">
-              {PAYMENT_METHODS.map((m) => (
+              {PAYMENT_METHODS.filter((m) => m.id !== "wallet" || isVendor).map((m) => (
                 <button
                   key={m.id}
                   type="button"
@@ -417,7 +419,7 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
             {method === "wallet" ? (
               <p className="text-xs text-muted-foreground">
                 Agent wallet payments are settled from your dashboard balance. Top up in the{" "}
-                <Link to="/dashboard" className="font-semibold underline underline-offset-4">
+                <Link to="/vendor" className="font-semibold underline underline-offset-4">
                   Agent Portal
                 </Link>
                 .
@@ -523,12 +525,12 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
               </div>
             ) : null}
 
-            {method === "wallet" ? (
+            {method === "wallet" && isVendor ? (
               <Button
+                asChild
                 className="h-12 w-full text-base"
-                onClick={() => toast.success("Order queued against your agent wallet balance")}
               >
-                Pay from agent wallet
+                <Link to="/vendor">Pay from agent wallet</Link>
               </Button>
             ) : null}
 

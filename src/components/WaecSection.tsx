@@ -77,7 +77,7 @@ export function WaecSection() {
     if (!doneRef) return;
     let stop = false;
     const tick = async () => {
-      const res = await statusFn({ data: { reference: doneRef } }).catch(() => null);
+      const res = await statusFn({ data: { reference: doneRef, recipient: clean(phone), email: email.trim() } }).catch(() => null);
       if (stop || !res) return;
       setDone({ status: res.status, vouchers: res.vouchers });
       if (res.status === "Delivered") stop = true;
@@ -88,7 +88,7 @@ export function WaecSection() {
       stop = true;
       clearInterval(id);
     };
-  }, [doneRef, statusFn]);
+  }, [doneRef, statusFn, phone, email]);
 
   const pay = async () => {
     if (!checker) return;

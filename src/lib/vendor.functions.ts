@@ -1,16 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireVendorAccess } from "@/lib/access.server";
 import { COUNTRIES, bundlesFor } from "@/lib/fastdata";
 
-const ghana = () => COUNTRIES.find((c) => c.code === "GH")!;
+const ghana = () => {
+  const country = COUNTRIES.find((c) => c.code === "GH");
+  if (!country) throw new Error("Country unavailable");
+  return country;
+};
 
 const newRef = (prefix: string) =>
   `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
 /** Wallet balance, wallet history and the vendor's own orders. */
 export const getVendorDashboard = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireVendorAccess])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     const [wallet, txs, orders] = await Promise.all([
@@ -39,7 +43,7 @@ export const getVendorDashboard = createServerFn({ method: "GET" })
 
 /** Creates a pending top-up; the wallet is credited only when Paystack confirms payment. */
 export const startWalletTopup = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireVendorAccess])
   .inputValidator((i: unknown) => z.object({ amount: z.number().min(5).max(20000) }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -59,7 +63,7 @@ export const startWalletTopup = createServerFn({ method: "POST" })
 
 /** Buys a Ghana bundle from the wallet and sends it into DataHub fulfillment. */
 export const buyWithWallet = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireVendorAccess])
   .inputValidator((i: unknown) =>
     z
       .object({

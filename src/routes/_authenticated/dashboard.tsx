@@ -49,6 +49,7 @@ function DashboardPage() {
   const analytics = useQuery({
     queryKey: ["admin-analytics"],
     queryFn: () => fetchAnalytics(),
+    retry: false,
     refetchInterval: 30_000,
   });
 

@@ -337,6 +337,10 @@ export type Database = {
         Args: { _points: number; _reference: string; _user_id: string }
         Returns: undefined
       }
+      can_use_vendor_wallet: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       complete_wallet_topup: {
         Args: { _amount: number; _reference: string }
         Returns: boolean
@@ -367,6 +371,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      lookup_order: {
+        Args: { p_recipient?: string; p_reference: string }
+        Returns: Json
+      }
       wallet_purchase: {
         Args: {
           _amount: number
@@ -380,7 +388,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "user"
+      app_role: "admin" | "user" | "vendor"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -508,7 +516,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "user"],
+      app_role: ["admin", "user", "vendor"],
     },
   },
 } as const

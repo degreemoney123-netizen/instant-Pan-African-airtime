@@ -26,6 +26,7 @@ import { AssistantChat } from "@/components/AssistantChat";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ReceiptModal, type Receipt } from "@/components/ReceiptModal";
 import { useLang } from "@/lib/i18n";
+import { useAccess } from "@/lib/useAccess";
 import {
   BundleFilters,
   filterBundles,
@@ -62,6 +63,7 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { t } = useLang();
+  const { isAdmin, isVendor } = useAccess();
   const [country, setCountry] = useState<Country>(COUNTRIES[0] as Country);
   const [netId, setNetId] = useState(country.networks[0]!.id);
   const [bundle, setBundle] = useState<Bundle | null>(null);
@@ -121,18 +123,18 @@ function Index() {
               >
                 {t("nav_account")}
               </Link>
-              <Link
+              {isVendor ? <Link
                 to="/vendor"
                 className="rounded-full border border-primary-foreground/25 px-3 py-1 text-[11px] font-bold"
               >
                 Vendor
-              </Link>
-              <Link
+              </Link> : null}
+              {isAdmin ? <Link
                 to="/dashboard"
                 className="rounded-full border border-primary-foreground/25 px-3 py-1 text-[11px] font-bold"
               >
                 {t("nav_dashboard")}
-              </Link>
+              </Link> : null}
               <LanguageSwitcher />
             </div>
           </div>

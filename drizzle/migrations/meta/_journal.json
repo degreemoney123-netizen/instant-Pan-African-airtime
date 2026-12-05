@@ -71,6 +71,27 @@
       "when": 1796349357263,
       "tag": "0009_restrict_role_checks_to_authenticated",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796467602193,
+      "tag": "0010_add_vendor_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796467627094,
+      "tag": "0011_buyer_vendor_access_and_matching_order_lookup",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796467741562,
+      "tag": "0012_tighten_tracking_phone_match",
+      "breakpoints": true
     }
   ]
 }

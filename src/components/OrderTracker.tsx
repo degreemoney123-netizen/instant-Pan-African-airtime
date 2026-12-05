@@ -51,6 +51,7 @@ function Timeline({ current }: { current: number }) {
 
 export function OrderTracker() {
   const [phone, setPhone] = useState("");
+  const [reference, setReference] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -58,15 +59,15 @@ export function OrderTracker() {
 
   const check = async () => {
     const clean = phone.replace(/[\s-]/g, "");
-    if (!isValidPhone(clean)) {
+    if (!isValidPhone(clean) || reference.trim().length < 6) {
       setRows(null);
-      setError("Enter the recipient number used for the order.");
+      setError("Enter the order reference and recipient number.");
       return;
     }
     setError("");
     setLoading(true);
     try {
-      const result = (await lookup({ data: { recipient: clean } })) as Row[];
+      const result = (await lookup({ data: { recipient: clean, reference: reference.trim() } })) as Row[];
       setRows(result);
       if (result.length === 0) toast("No orders found for that number yet");
       else toast.success(`Found ${result.length} order${result.length > 1 ? "s" : ""}`);
@@ -83,10 +84,14 @@ export function OrderTracker() {
       <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
         <h2 className="text-lg font-bold">Order tracking</h2>
         <p className="text-sm text-muted-foreground">
-          Enter the recipient phone number to see your live delivery timeline.
+          Your order reference and recipient number
         </p>
 
         <div className="mt-4 space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="track-reference">Order reference</Label>
+            <Input id="track-reference" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={64} />
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="track-phone">Recipient mobile number</Label>
             <div className="flex gap-2">

@@ -17,9 +17,11 @@ export const createCheckerOrder = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const price = CHECKERS.find((c) => c.id === data.kind)!.price;
+    const checker = CHECKERS.find((c) => c.id === data.kind);
+    if (!checker) throw new Error("Unknown checker");
+    const price = checker.price;
     const amount = price * data.qty;
-    const reference = `WC-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const reference = `WC-${crypto.randomUUID()}`;
     const { error } = await supabaseAdmin.from("orders").insert({
       reference,
       order_id: reference,
@@ -37,13 +39,15 @@ export const createCheckerOrder = createServerFn({ method: "POST" })
   });
 
 export const getCheckerOrder = createServerFn({ method: "POST" })
-  .inputValidator((i: unknown) => z.object({ reference: z.string().min(6).max(64) }).parse(i))
+  .inputValidator((i: unknown) => z.object({ reference: z.string().min(6).max(64), recipient: phone, email: z.string().trim().email().max(160) }).parse(i))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: order } = await supabaseAdmin
       .from("orders")
       .select("status, item, amount")
       .eq("reference", data.reference)
+      .eq("recipient", data.recipient)
+      .eq("customer_email", data.email.toLowerCase())
       .maybeSingle();
     if (!order) return null;
     const { data: vouchers } = await supabaseAdmin
