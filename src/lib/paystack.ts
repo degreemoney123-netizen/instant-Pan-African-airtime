@@ -1,18 +1,22 @@
 import { formatUsd, toUsd, type Country } from "@/lib/fastdata";
 
+const ENV_KEY = (import.meta.env["VITE_PAYSTACK_PUBLIC_KEY"] as string | undefined)?.trim();
+
 /** Publishable key from VITE_PAYSTACK_PUBLIC_KEY, with the live key as fallback. */
 const LIVE_PUBLIC_KEY =
-  (import.meta.env["VITE_PAYSTACK_PUBLIC_KEY"] as string | undefined) ||
-  "pk_live_cc00c74120bef29ae95a010be583ddf9fee2e0f48";
+  ENV_KEY && (ENV_KEY.startsWith("pk_live_") || ENV_KEY.startsWith("pk_test_"))
+    ? ENV_KEY
+    : "pk_live_cc00c74120bef29ae95010bb583ddf9fee2e8f48";
 
 /**
- * Test publishable key. Set VITE_PAYSTACK_TEST_PUBLIC_KEY to run the whole
+ * Test publishable key. Set VITE_PAYSTACK_PUBLIC_KEY to a pk_test_ key to run the
  * checkout end-to-end with Paystack test cards. Remove it to go live —
  * no other code change is needed.
  */
-export const PAYSTACK_MODE: "live" = "live";
+export const PAYSTACK_MODE: "live" | "test" = LIVE_PUBLIC_KEY.startsWith("pk_test_")
+  ? "test"
+  : "live";
 export const PAYSTACK_PUBLIC_KEY = LIVE_PUBLIC_KEY;
-
 
 /** Currencies Paystack charges directly. */
 const SUPPORTED = new Set(["GHS", "NGN", "KES", "ZAR", "XOF"]);
