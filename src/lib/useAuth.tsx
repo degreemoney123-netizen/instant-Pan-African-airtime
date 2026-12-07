@@ -14,15 +14,33 @@ export function useAuth(): AuthState {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+      if (!active) return;
       setSession(next);
       setLoading(false);
     });
-    void supabase.auth.getSession().then(({ data: current }) => {
-      setSession(current.session);
-      setLoading(false);
-    });
-    return () => data.subscription.unsubscribe();
+
+    void supabase.auth
+      .getSession()
+      .then(({ data: current }) => {
+        if (!active) return;
+        setSession(current.session);
+      })
+      .catch(() => {
+        if (!active) return;
+        setSession(null);
+      })
+      .finally(() => {
+        if (!active) return;
+        setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   return { session, user: session?.user ?? null, loading };
