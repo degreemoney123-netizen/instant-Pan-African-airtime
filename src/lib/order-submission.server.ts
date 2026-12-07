@@ -14,12 +14,13 @@ export async function insertPendingOrder(
   accessToken: string | null,
 ): Promise<OrderCreationResult> {
   const reference = `FD-${crypto.randomUUID()}`;
-  // Public (non-secret) values, hardcoded so hosts without server env vars (Vercel) still work.
-  const url = "https://wajrkgfyewkyfnfjcfmi.supabase.co";
-  const key = "sb_publishable_kxpHEpISz0ehH4l7R6YyiQ_wB-3gbxP";
+  const url = "https://pznjskschkibdlsignku.supabase.co";
+  const key = "sb_publishable_N09vuRuWdCdobeQzUBSkcw_2wOPhCAB";
   if (!url || !key) {
     console.error("[Order creation] Database configuration missing", {
-      code: "ORDER_CONFIGURATION", missingUrl: !url, missingPublishableKey: !key,
+      code: "ORDER_CONFIGURATION",
+      missingUrl: !url,
+      missingPublishableKey: !key,
     });
     return orderFailure("ORDER_CONFIGURATION");
   }
@@ -58,14 +59,20 @@ export async function insertPendingOrder(
         return text;
       };
       console.error("[Order creation] Database insert failed", {
-        reference, code: error.code,
-        message: redact(error.message), details: redact(error.details), hint: redact(error.hint),
+        reference,
+        code: error.code,
+        message: redact(error.message),
+        details: redact(error.details),
+        hint: redact(error.hint),
       });
       return orderFailure(error.code || "ORDER_INSERT_FAILED");
     }
     return { reference, error: null };
   } catch {
-    console.error("[Order creation] Database request failed", { reference, code: "ORDER_CONNECTION_FAILED" });
+    console.error("[Order creation] Database request failed", {
+      reference,
+      code: "ORDER_CONNECTION_FAILED",
+    });
     return orderFailure("ORDER_CONNECTION_FAILED");
   }
 }
