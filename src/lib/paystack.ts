@@ -10,13 +10,8 @@ const LIVE_PUBLIC_KEY =
  * checkout end-to-end with Paystack test cards. Remove it to go live —
  * no other code change is needed.
  */
-const TEST_PUBLIC_KEY = (import.meta.env["VITE_PAYSTACK_TEST_PUBLIC_KEY"] as string | undefined) ?? "";
-
-export const PAYSTACK_MODE: "test" | "live" =
-  TEST_PUBLIC_KEY.startsWith("pk_test") || LIVE_PUBLIC_KEY.startsWith("pk_test") ? "test" : "live";
-
-/** Publishable key — safe to ship to the browser. */
-export const PAYSTACK_PUBLIC_KEY = TEST_PUBLIC_KEY.startsWith("pk_test") ? TEST_PUBLIC_KEY : LIVE_PUBLIC_KEY;
+export const PAYSTACK_MODE: "live" = "live";
+export const PAYSTACK_PUBLIC_KEY = LIVE_PUBLIC_KEY;
 
 
 /** Currencies Paystack charges directly. */
