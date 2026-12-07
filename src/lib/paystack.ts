@@ -3,7 +3,7 @@ import { formatUsd, toUsd, type Country } from "@/lib/fastdata";
 /** Publishable key from VITE_PAYSTACK_PUBLIC_KEY, with the live key as fallback. */
 const LIVE_PUBLIC_KEY =
   (import.meta.env["VITE_PAYSTACK_PUBLIC_KEY"] as string | undefined) ||
-  "pk_live_8eebda08d1278148b2cdc5b3aa0ac27a5c0a4dcb";
+  "pk_live_cc00c74120bef29ae95a010be583ddf9fee2e0f48";
 
 /**
  * Test publishable key. Set VITE_PAYSTACK_TEST_PUBLIC_KEY to run the whole
