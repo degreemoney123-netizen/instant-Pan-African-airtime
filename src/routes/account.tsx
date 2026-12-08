@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/useAuth";
@@ -63,6 +64,10 @@ function AccountPage() {
   const [phone, setPhone] = useState("");
   const [seeded, setSeeded] = useState(false);
 
+  const [newPassword, setNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [updatingPassword, setUpdatingPassword] = useState(false);
+
   useEffect(() => {
     if (!loading && !session) void navigate({ to: "/auth" });
   }, [loading, session, navigate]);
@@ -108,6 +113,26 @@ function AccountPage() {
     onError: (err) =>
       toast.error(err instanceof Error ? err.message : "Could not save your details"),
   });
+
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters.");
+      return;
+    }
+    setUpdatingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword("");
+      setShowNewPassword(false);
+      toast.success("Password updated!");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update password");
+    } finally {
+      setUpdatingPassword(false);
+    }
+  };
 
   if (loading || !session) {
     return (
@@ -199,6 +224,44 @@ function AccountPage() {
             Your referral code: <span className="font-semibold">{data.profile.referral_code}</span>
           </p>
         ) : null}
+      </section>
+
+      {/* Set or change password */}
+      <section className="mt-6 rounded-2xl border border-border bg-card p-5">
+        <h2 className="text-lg font-semibold">Set or change password</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Choose a new password you can reveal, verify, and save in your browser.
+        </p>
+        <form onSubmit={handleUpdatePassword} className="mt-4 space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="newPassword">New password</Label>
+            <div className="relative">
+              <Input
+                id="newPassword"
+                type={showNewPassword ? "text" : "password"}
+                autoComplete="new-password"
+                minLength={6}
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="h-11 pr-12"
+                placeholder="At least 6 characters"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPassword((prev) => !prev)}
+                aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                aria-pressed={showNewPassword}
+                className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          <Button type="submit" disabled={updatingPassword || newPassword.length < 6}>
+            {updatingPassword ? "Saving…" : "Update password"}
+          </Button>
+        </form>
       </section>
 
       {/* Saved numbers */}
