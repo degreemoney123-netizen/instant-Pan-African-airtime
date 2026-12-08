@@ -5,7 +5,7 @@ import type { Json } from "@/integrations/supabase/types";
 type Meta = { recipient_phone?: string; network?: string; plan_id?: string };
 type PaystackEvent = {
   event?: string;
-  data?: { reference?: string; status?: string; metadata?: Meta | string };
+  data?: { reference?: string; status?: string; amount?: number; metadata?: Meta | string };
 };
 
 const DATAHUB_RELOAD_URL = "https://app.datahubgh.com/api/v1/reload";
@@ -49,8 +49,25 @@ export const Route = createFileRoute("/api/paystack-webhook")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         // Idempotency: Paystack retries webhooks — never top up the same order twice.
         const { data: order } = await supabaseAdmin
-          .from("orders").select("id, status").eq("reference", reference).maybeSingle();
+          .from("orders")
+          .select("id, status, amount")
+          .eq("reference", reference)
+          .maybeSingle();
         if (order?.status === "Delivered") return new Response("ok", { status: 200 });
+
+        // Verify Paystack paid amount (in minor units, e.g. pesewas/kobo) matches the saved order amount.
+        const paidMinor = event.data?.amount;
+        if (order && typeof paidMinor === "number" && paidMinor + 1 < Math.round(Number(order.amount) * 100)) {
+          await supabaseAdmin.from("orders").update({
+            status: "Pending/Failed",
+            provider_event: {
+              fulfillment: `Amount mismatch: paid ${paidMinor} minor units, expected ${Math.round(Number(order.amount) * 100)}`,
+              needs_manual_retry: true,
+            } as unknown as Json,
+          }).eq("id", order.id);
+          console.error(`[ADMIN ALERT] Amount mismatch for ${reference}`);
+          return new Response("ok", { status: 200 });
+        }
 
         const apiKey = process.env["DATAHUB_API_KEY"];
         let delivered = false;
