@@ -1610,13 +1610,14 @@ export const bundlesFor = (country: Country, networkIndex = 0): Bundle[] => {
   });
 };
 
-const decimalsFor = (country: Country) => (country.round < 1 ? 2 : 0);
+const decimalsFor = (country: Country, amount: number) =>
+  country.round < 1 || !Number.isInteger(amount) ? 2 : 0;
 
 export const formatMoney = (country: Country, amount: number) =>
   `${country.symbol} ${amount.toLocaleString("en-US", {
-    minimumFractionDigits: decimalsFor(country),
-    maximumFractionDigits: decimalsFor(country),
-  })}`;
+    minimumFractionDigits: decimalsFor(country, amount),
+    maximumFractionDigits: decimalsFor(country, amount),
+})}`;
 
 /** approximate USD value of an amount in the country currency */
 export const toUsd = (country: Country, amount: number) => amount * country.usd;
