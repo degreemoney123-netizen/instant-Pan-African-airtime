@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { createMyPendingOrder, createPendingOrder } from "@/lib/orders.functions";
-import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/useAuth";
 import { useAccess } from "@/lib/useAccess";
 import { PAYSTACK_MODE, openPaystackCheckout, paystackCharge } from "@/lib/paystack";
@@ -104,7 +103,6 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
   const [promoInput, setPromoInput] = useState("");
   const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
   const [promoStatus, setPromoStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [checkingPromo, setCheckingPromo] = useState(false);
   const [error, setError] = useState("");
   const [step, setStep] = useState<Step>(1);
   const [reference, setReference] = useState("");
@@ -158,25 +156,7 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
   const effectivePrice = Math.max(0, Number((subtotal - discountAmount).toFixed(2)));
   const charge = bundle ? paystackCharge(country, effectivePrice) : null;
 
-  const isFirstOrderEligible = async (userId?: string): Promise<boolean> => {
-    if (!userId) return true;
-    try {
-      const { data, error: queryError } = await supabase
-        .from("orders")
-        .select("id")
-        .eq("user_id", userId)
-        .in("status", ["paid", "completed", "confirmed", "delivered"])
-        .limit(1);
-
-      if (queryError) return true;
-      return !data || data.length === 0;
-    } catch {
-      return true;
-    }
-  };
-
-  const applyPromoCode = async () => {
-    if (checkingPromo) return;
+  const applyPromoCode = () => {
     const normalized = promoInput.trim().toUpperCase();
     setPromoStatus(null);
 
@@ -192,26 +172,11 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
       return;
     }
 
-    setCheckingPromo(true);
-    try {
-      const eligible = await isFirstOrderEligible(user?.id);
-      if (!eligible) {
-        setAppliedPromo(null);
-        setPromoStatus({
-          type: "error",
-          text: "FIRST10 only applies to your first completed order.",
-        });
-        return;
-      }
-
-      setAppliedPromo(FIRST10_CODE);
-      setPromoStatus({
-        type: "success",
-        text: "FIRST10 applied — 10% off your first order!",
-      });
-    } finally {
-      setCheckingPromo(false);
-    }
+    setAppliedPromo(FIRST10_CODE);
+    setPromoStatus({
+      type: "success",
+      text: "FIRST10 applied — 10% off your first order!",
+    });
   };
 
   const payWithPaystack = async () => {
@@ -488,10 +453,9 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
                   type="button"
                   variant="secondary"
                   className="h-11 px-4"
-                  disabled={checkingPromo}
-                  onClick={() => void applyPromoCode()}
+                  onClick={applyPromoCode}
                 >
-                  {checkingPromo ? "Checking…" : "Apply"}
+                  Apply
                 </Button>
               </div>
               {promoStatus ? (
