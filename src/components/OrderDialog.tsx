@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { createMyPendingOrder, createPendingOrder } from "@/lib/orders.functions";
+import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/useAuth";
 import { useAccess } from "@/lib/useAccess";
 import { PAYSTACK_MODE, openPaystackCheckout, paystackCharge } from "@/lib/paystack";
@@ -65,6 +66,9 @@ const STEP_LABELS: Record<Step, string> = {
   3: "Confirm & pay",
 };
 
+const FIRST10_CODE = "FIRST10";
+const FIRST10_RATE = 0.1;
+
 function CopyRow({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -97,6 +101,10 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
   const [netId, setNetId] = useState(network.id);
   const [autoDetected, setAutoDetected] = useState(false);
   const [method, setMethod] = useState<PaymentMethodId>("paystack");
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
+  const [promoStatus, setPromoStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [checkingPromo, setCheckingPromo] = useState(false);
   const [error, setError] = useState("");
   const [step, setStep] = useState<Step>(1);
   const [reference, setReference] = useState("");
@@ -117,6 +125,9 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
       setNetId(network.id);
       setStep(1);
       setError("");
+      setPromoInput("");
+      setAppliedPromo(null);
+      setPromoStatus(null);
       setReference("");
       setOrderIdValue("");
       setMethod("paystack");
@@ -135,11 +146,73 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
     return () => clearTimeout(a);
   }, [stage]);
 
-
   const active = country.networks.find((x) => x.id === netId) ?? network;
   const local = useMemo(() => normalizePhone(phone, country), [phone, country]);
   const item = bundle ? `${bundle.size} ${active.short} Non-Expiry` : "";
-  const charge = bundle ? paystackCharge(country, bundle.price) : null;
+
+  const subtotal = bundle ? bundle.price : 0;
+  const discountAmount =
+    bundle && appliedPromo === FIRST10_CODE
+      ? Number((subtotal * FIRST10_RATE).toFixed(2))
+      : 0;
+  const effectivePrice = Math.max(0, Number((subtotal - discountAmount).toFixed(2)));
+  const charge = bundle ? paystackCharge(country, effectivePrice) : null;
+
+  const isFirstOrderEligible = async (userId?: string): Promise<boolean> => {
+    if (!userId) return true;
+    try {
+      const { data, error: queryError } = await supabase
+        .from("orders")
+        .select("id")
+        .eq("user_id", userId)
+        .in("status", ["paid", "completed", "confirmed", "delivered"])
+        .limit(1);
+
+      if (queryError) return true;
+      return !data || data.length === 0;
+    } catch {
+      return true;
+    }
+  };
+
+  const applyPromoCode = async () => {
+    if (checkingPromo) return;
+    const normalized = promoInput.trim().toUpperCase();
+    setPromoStatus(null);
+
+    if (!normalized) {
+      setAppliedPromo(null);
+      setPromoStatus({ type: "error", text: "Enter a promo code first." });
+      return;
+    }
+
+    if (normalized !== FIRST10_CODE) {
+      setAppliedPromo(null);
+      setPromoStatus({ type: "error", text: "Invalid promo code. Try FIRST10." });
+      return;
+    }
+
+    setCheckingPromo(true);
+    try {
+      const eligible = await isFirstOrderEligible(user?.id);
+      if (!eligible) {
+        setAppliedPromo(null);
+        setPromoStatus({
+          type: "error",
+          text: "FIRST10 only applies to your first completed order.",
+        });
+        return;
+      }
+
+      setAppliedPromo(FIRST10_CODE);
+      setPromoStatus({
+        type: "success",
+        text: "FIRST10 applied — 10% off your first order!",
+      });
+    } finally {
+      setCheckingPromo(false);
+    }
+  };
 
   const payWithPaystack = async () => {
     if (!bundle || !charge || !reference) return;
@@ -158,6 +231,7 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
           item,
           country: country.name,
           local_amount: charge.localDisplay,
+          ...(appliedPromo ? { promo_code: appliedPromo, discount_amount: discountAmount } : {}),
         },
         onSuccess: () => {
           toast.success("Payment confirmed — your bundle is being processed");
@@ -229,7 +303,6 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
       return;
     }
 
-
     if (step === 2) {
       if (!bundle) return;
       setError("");
@@ -241,10 +314,11 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
             orderId,
             recipient: local,
             item,
-            amount: bundle.price,
+            amount: effectivePrice,
             currency: country.currency,
             country: `${country.flag} ${country.name}`,
             ...(user?.email ? { email: user.email } : {}),
+            ...(appliedPromo ? { promoCode: appliedPromo, discountAmount } : {}),
           },
         };
         const res = user ? await createMyOrder(payload) : await createOrder(payload);
@@ -260,11 +334,14 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
         setStep(3);
         toast.success("Order created — complete payment to confirm");
       } catch (cause) {
-        const configurationMissing = cause instanceof Error && cause.message.includes("Missing Supabase environment");
+        const configurationMissing =
+          cause instanceof Error && cause.message.includes("Missing Supabase environment");
         const message = configurationMissing
           ? "Order checkout is unavailable because the site's private connection settings are missing. Please contact support. (ORDER_CONFIGURATION)"
           : "We could not start this order. Please try again or sign in again. (ORDER_REQUEST_FAILED)";
-        console.error("[Checkout] Order request failed", { code: configurationMissing ? "ORDER_CONFIGURATION" : "ORDER_REQUEST_FAILED" });
+        console.error("[Checkout] Order request failed", {
+          code: configurationMissing ? "ORDER_CONFIGURATION" : "ORDER_REQUEST_FAILED",
+        });
         setError(message);
         toast.error(message);
       } finally {
@@ -273,9 +350,12 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
     }
   };
 
+  const formattedTotal = bundle ? formatMoney(country, effectivePrice) : "";
   const message =
     bundle &&
-    `Hello! I want to buy ${bundle.size} ${active.short} (${country.name} ${country.flag}) for ${formatMoney(country, bundle.price)}. Send to Phone Number: ${local}. Payment reference: ${reference}`;
+    `Hello! I want to buy ${bundle.size} ${active.short} (${country.name} ${country.flag}) for ${formattedTotal}${
+      appliedPromo ? ` (${appliedPromo} 10% off)` : ""
+    }. Send to Phone Number: ${local}. Payment reference: ${reference}`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -284,7 +364,7 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
           <DialogTitle className="text-xl">{STEP_LABELS[step]}</DialogTitle>
           <DialogDescription>
             {bundle
-              ? `${bundle.size} ${active.short} Non-Expiry — ${formatMoney(country, bundle.price)} (${country.currency})`
+              ? `${bundle.size} ${active.short} Non-Expiry — ${formattedTotal} (${country.currency})`
               : ""}
           </DialogDescription>
         </DialogHeader>
@@ -360,7 +440,6 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
               ) : null}
             </div>
 
-
             <div className="space-y-2">
               <Label>
                 Confirm mobile network in {country.flag} {country.name}
@@ -394,6 +473,58 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
 
         {step === 2 ? (
           <div className="space-y-4">
+            <div className="space-y-2 rounded-2xl border border-border bg-card p-3">
+              <Label htmlFor="promo-code">Promo code (10% off first order)</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="promo-code"
+                  value={promoInput}
+                  onChange={(e) => {
+                    setPromoInput(e.target.value);
+                    if (appliedPromo) setAppliedPromo(null);
+                  }}
+                  placeholder="Enter FIRST10"
+                  className="h-11 uppercase"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="h-11 px-4"
+                  disabled={checkingPromo}
+                  onClick={() => void applyPromoCode()}
+                >
+                  {checkingPromo ? "Checking…" : "Apply"}
+                </Button>
+              </div>
+              {promoStatus ? (
+                <p
+                  className={`text-xs font-medium ${
+                    promoStatus.type === "success" ? "text-whatsapp" : "text-destructive"
+                  }`}
+                >
+                  {promoStatus.text}
+                </p>
+              ) : null}
+              {bundle ? (
+                <div className="border-t border-border pt-2 text-xs space-y-1">
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Subtotal</span>
+                    <span>{formatMoney(country, subtotal)}</span>
+                  </div>
+                  {discountAmount > 0 ? (
+                    <div className="flex justify-between font-semibold text-whatsapp">
+                      <span>Discount ({appliedPromo})</span>
+                      <span>-{formatMoney(country, discountAmount)}</span>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between text-sm font-bold">
+                    <span>Total</span>
+                    <span>{formattedTotal}</span>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
             <div className="space-y-2">
               {PAYMENT_METHODS.filter((m) => m.id !== "wallet" || isVendor).map((m) => (
                 <button
@@ -448,7 +579,13 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
                 ["Package", item],
                 ["Recipient", local],
                 ["Country", `${country.flag} ${country.name}`],
-                ["Total", bundle ? formatMoney(country, bundle.price) : ""],
+                ...(discountAmount > 0
+                  ? [
+                      ["Subtotal", formatMoney(country, subtotal)],
+                      [`Promo (${appliedPromo})`, `-${formatMoney(country, discountAmount)}`],
+                    ]
+                  : []),
+                ["Total", formattedTotal],
                 ["Reference", reference],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3 py-1">
@@ -469,12 +606,10 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
               <OrderProgressTimeline stage={stage} />
             </div>
 
-
-
             {method === "momo" ? (
               <div className="rounded-2xl border border-border bg-card p-4">
                 <p className="text-sm font-semibold">
-                  Send {bundle ? formatMoney(country, bundle.price) : ""} to:
+                  Send {formattedTotal} to:
                 </p>
                 <ul className="mt-3 space-y-2">
                   {country.momo.map((m) => (
@@ -526,10 +661,7 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
             ) : null}
 
             {method === "wallet" && isVendor ? (
-              <Button
-                asChild
-                className="h-12 w-full text-base"
-              >
+              <Button asChild className="h-12 w-full text-base">
                 <Link to="/vendor">Pay from agent wallet</Link>
               </Button>
             ) : null}
@@ -548,7 +680,7 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
                   orderId: orderIdValue,
                   recipient: local,
                   item,
-                  amount: bundle ? formatMoney(country, bundle.price) : "",
+                  amount: formattedTotal,
                   country: `${country.flag} ${country.name}`,
                   date: new Date().toLocaleString(),
                   reference,
@@ -557,8 +689,6 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
             >
               Download PDF Receipt
             </Button>
-
-
 
             <Button
               variant="outline"
@@ -569,7 +699,7 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
                   orderId: orderIdValue,
                   recipient: local,
                   item,
-                  amount: bundle ? formatMoney(country, bundle.price) : "",
+                  amount: formattedTotal,
                   country: `${country.flag} ${country.name}`,
                   date: new Date().toLocaleString(),
                 });
