@@ -262,7 +262,6 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
             }
           })();
         },
-
         onClose: () => toast.info("Checkout closed — your order is saved for later payment"),
       });
     } catch {
@@ -318,7 +317,6 @@ export function OrderDialog({ open, onOpenChange, bundle, country, network, onRe
             currency: country.currency,
             country: `${country.flag} ${country.name}`,
             ...(user?.email ? { email: user.email } : {}),
-            ...(appliedPromo ? { promoCode: appliedPromo, discountAmount } : {}),
           },
         };
         const res = user ? await createMyOrder(payload) : await createOrder(payload);
