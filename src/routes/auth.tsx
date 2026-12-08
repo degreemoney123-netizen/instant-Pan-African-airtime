@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/useAuth";
@@ -45,6 +46,7 @@ function AuthPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [code, setCode] = useState("");
   const [pendingPhone, setPendingPhone] = useState<string | null>(null);
@@ -103,6 +105,32 @@ function AuthPage() {
         if (error) throw error;
         toast.success("Welcome back!");
         void navigate({ to: "/account" });
+      }
+    });
+  };
+
+  const forgotPassword = () => {
+    void run(async () => {
+      if (method === "email") {
+        const trimmed = email.trim();
+        if (!trimmed) throw new Error("Enter your email address above first.");
+        const { error } = await supabase.auth.resetPasswordForEmail(trimmed, {
+          redirectTo: `${window.location.origin}/account`,
+        });
+        if (error) throw error;
+        toast.success("Password reset link sent — check your email inbox.");
+      } else {
+        const p = toE164(phone);
+        if (!/^\+\d{9,15}$/.test(p)) {
+          throw new Error("Enter your phone number above first, or switch to Email to reset.");
+        }
+        const { error } = await supabase.auth.signInWithOtp({
+          phone: p,
+          options: { channel: "sms" },
+        });
+        if (error) throw error;
+        setPendingPhone(p);
+        toast.success("We sent a one-time SMS login code to your phone.");
       }
     });
   };
@@ -230,6 +258,7 @@ function AuthPage() {
                 <Input
                   id="email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -240,17 +269,41 @@ function AuthPage() {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="h-12"
-                placeholder="At least 6 characters"
-              />
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password">Password</Label>
+                {mode === "signin" ? (
+                  <button
+                    type="button"
+                    onClick={forgotPassword}
+                    disabled={busy}
+                    className="text-xs font-semibold text-primary hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                ) : null}
+              </div>
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="h-12 pr-12"
+                  placeholder="At least 6 characters"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
 
             <Button type="submit" className="h-12 w-full text-base" disabled={busy}>
